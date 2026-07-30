@@ -1,0 +1,171 @@
+/* Script for ld -r: link without relocation */
+/* Copyright (C) 2014-2016 Free Software Foundation, Inc.
+   Copyright (C) 2016-2022 John Brandwood <john@telzey.com>
+   Copying and distribution of this script, with or without modification,
+   are permitted in any medium without royalty provided the copyright
+   notice and this notice are preserved.
+   This is the default linker script for using liberis on the PC-FX.
+   Various parameters can be passed to v810-ld to customize the link ...
+   --defsym __load=0x8000         : Set program load/start address.
+   --defsym __zdadata=0x0000      : Set start of ZDA region used.
+   --defsym __zdalimit=0x7C00     : Set end of ZDA region used.
+   --defsym __stack=0             : Set specific value, or 0 to leave unchanged.
+   --defsym __stack_size=0x8000   : If set, put the stack before the heap.  */
+OUTPUT_FORMAT("elf32-v810", "elf32-v810", "elf32-v810")
+OUTPUT_ARCH(v810)
+SEARCH_DIR(.);
+SECTIONS
+{
+  /* Allow the user to change the load address.  */
+  /* Read-only sections, merged into text segment.  */
+  .text ALIGN (4) :
+  {
+    *(.text)
+    /* .gnu.warning sections are handled specially by elf32.em.  */
+    *(.gnu.warning)
+    *(.gnu.linkonce.t*)
+  } =0
+  .init : { KEEP (*(.init)) } =0
+  .fini : { KEEP (*(.fini)) } =0
+  .rodata ALIGN (4) :
+  {
+    *(.rodata)
+    *(.gnu.linkonce.r*)
+  }
+  .rodata1	: { *(.rodata1) }
+  .data ALIGN (4) :
+  {
+    *(.data)
+    *(.gnu.linkonce.d*)
+    CONSTRUCTORS
+  }
+  .data1	: { *(.data1) }
+  .ctors ALIGN (4) :
+  {
+    KEEP (*(EXCLUDE_FILE (*crtend.o) .ctors))
+    KEEP (*(SORT(.ctors.*)))
+    KEEP (*crtend(.ctors))
+  }
+  /* Discard these sections on PC-FX & VirtualBoy.  */
+  /DISCARD/ :
+  {
+    *(.dtors)
+    *(.dtors.*)
+    *(.gcc_except_table)
+  }
+  /* Extra section for 32KB/64KB of tp (aka R5) relative addressing.
+     This could for thread-local variables instead if we get fancy.  */
+  .tdata ALIGN (8) :
+  {
+
+	*(.tbyte)
+	*(.tcommon_byte)
+	*(.tdata)
+	*(.tbss)
+	*(.tcommon)
+
+
+  }
+  /* We want the small data sections together, so single-instruction offsets
+     can access them all, and initialized data all before uninitialized, so
+     we can shorten the on-disk segment size.
+     The PC-FX firmware "_fsys_" functions use the first 0x54 bytes of the SDA
+     region and that memory is reserved here so that they can be used.  */
+  .sdata ALIGN (4) :
+  {
+
+
+	*(.sdata)
+  }
+  /* This is the read only part of the small data area.
+     Having it as a seperate section prevents its
+     attributes from being inherited by the sdata
+     section.  Specifically it prevents the sdata
+     section from being marked READONLY.  */
+  .rosdata ALIGN (4) :
+  {
+	*(.rosdata)
+  }
+  /* We place the .sbss data section AFTER the .rosdata section, so that
+     it can directly preceed the .bss section.  This allows runtime startup
+     code to initialise all the zero-data sections by simply taking the
+     value of '__edata' and zeroing until it reaches '__end'.  */
+  /* 8-byte align these sections to speed up clearing them in crt0.S  */
+  .sbss ALIGN (4) (NOLOAD) :
+  {
+
+	*(.sbss)
+	*(.scommon)
+  }
+  .bss ALIGN (4) (NOLOAD) :
+  {
+
+	*(.dynbss)
+	*(.bss)
+	*(COMMON)
+  }
+  /* Put all initialized R0-relative data at the end of the output file on
+     top of the .sbss/.bss sections so that it can be copied into place at
+     startup and then wiped to zero for use as the .sbss/.bss  */
+  .zdata : AT ( __edata )
+  {
+	*(.rozdata)
+	*(.zdata)
+        ;
+  }
+  .zbss (NOLOAD) :
+  {
+	*(.zbss)
+	*(.zcommon)
+        ;
+  }
+  /* The PC-FX firmware reserves 0x7E00-0x7FFF, and the liberis startup copies
+     the CD-ROM directory information into 0x7C00-0x7DFF.  */
+  /* If "__stack_size" is set, then an area for the stack is reserved after
+     the .bss section and before "_heap_start", and "__stack" is set to it,
+     unless "__stack" already has a value, then that value is used instead.
+     If "__stack" is set to 0, then then the liberis startup code does not
+     change it so that a PC-FX program can return to whoever called it.  */
+  .stack (NOLOAD) :
+  {
+	*(.stack)
+  }
+  /* Stabs debugging sections.  */
+  .stab 0		: { *(.stab) }
+  .stabstr 0		: { *(.stabstr) }
+  .stab.excl 0		: { *(.stab.excl) }
+  .stab.exclstr 0	: { *(.stab.exclstr) }
+  .stab.index 0		: { *(.stab.index) }
+  .stab.indexstr 0	: { *(.stab.indexstr) }
+  .comment 0		: { *(.comment) }
+  /* DWARF debug sections.
+     Symbols in the DWARF debugging sections are relative to the beginning
+     of the section so we begin them at 0.  */
+  /* DWARF 1 */
+  .debug          0	: { *(.debug) }
+  .line           0	: { *(.line) }
+  /* GNU DWARF 1 extensions */
+  .debug_srcinfo  0	: { *(.debug_srcinfo) }
+  .debug_sfnames  0	: { *(.debug_sfnames) }
+  /* DWARF 1.1 and DWARF 2 */
+  .debug_aranges  0	: { *(.debug_aranges) }
+  .debug_pubnames 0	: { *(.debug_pubnames) }
+  /* DWARF 2 */
+  .debug_info     0	: { *(.debug_info) *(.gnu.linkonce.wi.*) }
+  .debug_abbrev   0	: { *(.debug_abbrev) }
+  .debug_line     0	: { *(.debug_line) }
+  .debug_frame    0	: { *(.debug_frame) }
+  .debug_str      0	: { *(.debug_str) }
+  .debug_loc      0	: { *(.debug_loc) }
+  .debug_macinfo  0	: { *(.debug_macinfo) }
+  /* SGI/MIPS DWARF 2 extensions.  */
+  .debug_weaknames 0	: { *(.debug_weaknames) }
+  .debug_funcnames 0	: { *(.debug_funcnames) }
+  .debug_typenames 0	: { *(.debug_typenames) }
+  .debug_varnames  0	: { *(.debug_varnames) }
+  /* DWARF 3 */
+  .debug_pubtypes 0 : { *(.debug_pubtypes) }
+  .debug_ranges   0 : { *(.debug_ranges) }
+  /* DWARF Extension.  */
+  .debug_macro    0 : { *(.debug_macro) }
+}
