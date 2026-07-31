@@ -16,3 +16,4 @@ Executables of tools included with VUEngine Studio.
 - prog-vb 0.11.0 by William D. Jones
 - Retroarch Web with Beetle VB Core by the RetroArch and Mednafen teams
 - shrooms-vb-core by GuyPerfect
+- QuickJS by Fabrice Bellard
