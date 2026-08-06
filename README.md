@@ -13,6 +13,5 @@ Executables of tools included with VUEngine Studio.
 - HyperFlasherCli 1.1.0.0 by thunderstruck
 - MSYS by the MinGW Project
 - prog-vb 0.11.0 by William D. Jones
-- Retroarch Web with Beetle VB Core by the RetroArch and Mednafen teams
 - shrooms-vb-core by GuyPerfect
 - QuickJS by Fabrice Bellard
